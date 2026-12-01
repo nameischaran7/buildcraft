@@ -1,11 +1,13 @@
 package com.buildcraft.user.service;
 
+import com.buildcraft.user.dto.AuthResponse;
 import com.buildcraft.user.dto.LoginRequest;
 import com.buildcraft.user.dto.RegisterRequest;
 import com.buildcraft.user.entity.User;
 import com.buildcraft.user.enums.Role;
 import com.buildcraft.user.repository.UserRepository;
 import com.buildcraft.user.security.JwtService;
+import com.buildcraft.user.security.RefreshTokenService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -17,11 +19,13 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     public AuthService(UserRepository userRepository,
-                       PasswordEncoder passwordEncoder, JwtService jwtService) {
+                       PasswordEncoder passwordEncoder, JwtService jwtService,RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService=refreshTokenService;
     }
 
 
@@ -47,13 +51,14 @@ public class AuthService {
 
         return userRepository.save(user);
     }
-    public String login(LoginRequest request){
+    public AuthResponse login(LoginRequest request){
         Optional<User> user = userRepository.findByEmail(request.getEmail());
         if (!user.isPresent())throw new RuntimeException("Invalid Email or Password");
         User user1=user.get();
         if(passwordEncoder.matches(request.getPassword(),user1.getPassword())){
-            String token = jwtService.generateToken(user1);
-            return token;
+            String accessToken = jwtService.generateToken(user1);
+            String refreshToken=refreshTokenService.createRefreshToken(user1);
+            return new AuthResponse(accessToken,refreshToken);
         }
         else throw new RuntimeException("Invalid Email or Password");
     }
